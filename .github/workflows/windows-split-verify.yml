@@ -1,0 +1,76 @@
+# Temporary: verifies the split_test() change on Windows. Not meant for upstream.
+name: windows-split-verify
+
+on:
+  push:
+    branches: [windows-split-verify]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: split
+            ref: ""
+          - variant: baseline
+            ref: c02f8f798ff65c7e37c64296a83109715eeb004f
+    runs-on: windows-latest
+    timeout-minutes: 360
+    env:
+      BAZEL_SH: C:\msys64\usr\bin\bash.exe
+      TARGETS: >-
+        //src/test/py/bazel:launcher_test
+        //src/test/py/bazel:runfiles_test
+        //src/test/py/bazel:bazel_windows_cpp_test
+        //src/test/py/bazel:bazel_module_test
+        //src/test/py/bazel:bazel_yanked_versions_test
+        //src/test/shell/bazel:bazel_windows_example_test
+        //src/test/shell/bazel:python_version_test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref || github.sha }}
+
+      - name: Set up
+        shell: pwsh
+        run: |
+          foreach ($p in @("C:\msys64\usr\bin\bash.exe", "$env:JAVA_HOME_21_X64")) {
+            if (-not (Test-Path $p)) { throw "missing: $p" }
+          }
+          if (-not $env:JAVA_HOME_21_X64) { throw "JAVA_HOME_21_X64 unset" }
+          bazelisk --version
+          New-Item -ItemType Directory -Force C:\b, C:\out | Out-Null
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zip unzip patch diffutils
+          "JAVA_HOME=$env:JAVA_HOME_21_X64" | Out-File -Append $env:GITHUB_ENV
+          git log -1 --format='%H %s'
+
+      - name: Build
+        shell: pwsh
+        run: |
+          bazelisk --output_user_root=C:/o build --config=ci-windows --build_tests_only --keep_going `
+            --profile=C:/out/build.profile.gz ($env:TARGETS -split ' ')
+
+      - name: Test
+        shell: pwsh
+        run: |
+          bazelisk --output_user_root=C:/o test --config=ci-windows --keep_going --test_output=errors `
+            --test_summary=detailed --test_timeout=3600 --profile=C:/out/test.profile.gz `
+            --build_event_json_file=C:/out/test_bep.json ($env:TARGETS -split ' ')
+
+      - name: Collect test logs
+        if: always()
+        shell: bash
+        run: |
+          cd bazel-testlogs && find src -name 'test.xml' -o -name 'test.log' | \
+            while read -r f; do mkdir -p "/c/out/testlogs/$(dirname "$f")"; cp "$f" "/c/out/testlogs/$f"; done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.variant }}
+          path: C:\out
