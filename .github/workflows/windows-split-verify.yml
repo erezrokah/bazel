@@ -50,22 +50,29 @@ jobs:
           git log -1 --format='%H %s'
 
       - name: Build
-        shell: pwsh
+        shell: bash
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
+          MSYS_NO_PATHCONV: "1"
         run: |
-          bazelisk --output_user_root=C:/o build --config=ci-windows --build_tests_only --keep_going `
-            --profile=C:/out/build.profile.gz ($env:TARGETS -split ' ')
+          bazelisk --output_user_root=C:/o build --config=ci-windows --build_tests_only --keep_going \
+            --profile=C:/out/build.profile.gz $TARGETS
 
       - name: Test
-        shell: pwsh
+        shell: bash
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
+          MSYS_NO_PATHCONV: "1"
         run: |
-          bazelisk --output_user_root=C:/o test --config=ci-windows --keep_going --test_output=errors `
-            --test_summary=detailed --test_timeout=3600 --profile=C:/out/test.profile.gz `
-            --build_event_json_file=C:/out/test_bep.json ($env:TARGETS -split ' ')
+          bazelisk --output_user_root=C:/o test --config=ci-windows --keep_going --test_output=errors \
+            --test_summary=detailed --test_timeout=3600 --profile=C:/out/test.profile.gz \
+            --build_event_json_file=C:/out/test_bep.json $TARGETS
 
       - name: Collect test logs
         if: always()
         shell: bash
         run: |
+          [ -d bazel-testlogs ] || exit 0
           cd bazel-testlogs && find src -name 'test.xml' -o -name 'test.log' | \
             while read -r f; do mkdir -p "/c/out/testlogs/$(dirname "$f")"; cp "$f" "/c/out/testlogs/$f"; done
 
