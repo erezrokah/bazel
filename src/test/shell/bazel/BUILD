@@ -1,6 +1,7 @@
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_shell//shell:sh_library.bzl", "sh_library")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//src/test/shell:split_test.bzl", "split_test")
 load("//src/tools/bzlmod:utils.bzl", "get_canonical_repo_name")
 load(":bootstrap_rust_toolchain.bzl", "windows_msvc_rust_toolchain_alias")
 
@@ -108,7 +109,7 @@ sh_test(
     toolchains = ["@rules_java//toolchains:current_java_runtime"],
 )
 
-sh_test(
+split_test(
     name = "bazel_windows_example_test",
     size = "large",
     srcs = ["bazel_windows_example_test.sh"],
@@ -120,6 +121,8 @@ sh_test(
     env = {
         "JAVA_ROOTPATH": "$(JAVA_ROOTPATH)",
     },
+    parts = 2,
+    rule = sh_test,
     toolchains = [
         "@rules_java//toolchains:current_java_runtime",
     ],
@@ -1028,7 +1031,7 @@ sh_test(
     tags = ["no_windows"],
 )
 
-sh_test(
+split_test(
     name = "python_version_test",
     size = "medium",
     srcs = ["python_version_test.sh"],
@@ -1036,6 +1039,8 @@ sh_test(
         ":test-deps",
         "@bazel_tools//tools/bash/runfiles",
     ],
+    parts = 2,
+    rule = sh_test,
     tags = ["requires-network"],
 )
 

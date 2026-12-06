@@ -573,6 +573,74 @@ run_suite "default sharding"
         "More manual shards [(]2[)] defined than total shards [(]1[)]"
     )
 
+  def test_split_test(self):
+    self.write_file(
+        "thing.sh",
+        """
+function test_x0() {
+  echo "running x0"
+}
+
+function test_x1() {
+  echo "running x1"
+}
+
+function test_x2() {
+  echo "running x2"
+}
+
+function test_check_split_vars_unset() {
+  [[ -z "${BAZEL_TEST_SPLIT_COUNT-}" ]] || fail "BAZEL_TEST_SPLIT_COUNT is set"
+  [[ -z "${TEST_TOTAL_SHARDS-}" ]] || fail "TEST_TOTAL_SHARDS is set"
+}
+
+run_suite "split test"
+""",
+    )
+
+    result = self.execute_test(
+        "thing.sh",
+        env={"BAZEL_TEST_SPLIT_COUNT": 2, "BAZEL_TEST_SPLIT_INDEX": 0},
+    )
+    result.assertSuccess("split test")
+    result.assertTestPassed("test_check_split_vars_unset")
+    result.assertLogMessage("running x1")
+    result.assertNotLogMessage("running x0")
+    result.assertNotLogMessage("running x2")
+
+    result = self.execute_test(
+        "thing.sh",
+        env={"BAZEL_TEST_SPLIT_COUNT": 2, "BAZEL_TEST_SPLIT_INDEX": 1},
+    )
+    result.assertSuccess("split test")
+    result.assertLogMessage("running x0")
+    result.assertLogMessage("running x2")
+    result.assertNotLogMessage("running x1")
+
+  def test_split_test_with_shard_count_fails(self):
+    self.write_file(
+        "thing.sh",
+        """
+function test_thing() {
+  echo
+}
+
+run_suite "split test"
+""",
+    )
+
+    result = self.execute_test(
+        "thing.sh",
+        env={
+            "BAZEL_TEST_SPLIT_COUNT": 2,
+            "BAZEL_TEST_SPLIT_INDEX": 0,
+            "TEST_TOTAL_SHARDS": 2,
+            "TEST_SHARD_INDEX": 0,
+        },
+    )
+    result.assertNotSuccess("split test")
+    result.assertLogMessage("cannot be combined with shard_count")
+
   def __run_sharded_test_assert_expected_tests_were_run(
       self,
       *,

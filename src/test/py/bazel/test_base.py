@@ -49,6 +49,29 @@ def _HasIpv6DefaultRoute():
   return False
 
 
+def _ApplyTestSplit():
+  """Maps split_test() variables onto the sharding variables absltest reads.
+
+  See //src/test/shell:split_test.bzl. Bazel sets TEST_TOTAL_SHARDS itself, so
+  split_test() passes the split through its own variables.
+  """
+  count = os.environ.pop('BAZEL_TEST_SPLIT_COUNT', None)
+  index = os.environ.pop('BAZEL_TEST_SPLIT_INDEX', None)
+  if count is None or index is None:
+    return
+  if int(os.environ.get('TEST_TOTAL_SHARDS') or '0') > 0:
+    sys.stderr.write('split_test() cannot be combined with shard_count\n')
+    sys.exit(1)
+  os.environ['TEST_TOTAL_SHARDS'] = count
+  os.environ['TEST_SHARD_INDEX'] = index
+  # A shard status file tells Bazel that the test supports Bazel sharding,
+  # which doesn't apply to these targets.
+  os.environ.pop('TEST_SHARD_STATUS_FILE', None)
+
+
+_ApplyTestSplit()
+
+
 class Error(Exception):
   """Base class for errors in this module."""
   pass
