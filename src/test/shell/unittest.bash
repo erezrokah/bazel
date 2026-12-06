@@ -611,6 +611,19 @@ function __copy_to_undeclared_outputs() {
 # Updates the global variables TESTS if
 # sharding is enabled, i.e. ($TEST_TOTAL_SHARDS > 0).
 function __update_shards() {
+    # Set by split_test() in split_test.bzl. Bazel sets TEST_TOTAL_SHARDS
+    # itself, so the split comes through separate variables.
+    if [[ -n "${BAZEL_TEST_SPLIT_COUNT-}" ]]; then
+      if [[ -n "${TEST_TOTAL_SHARDS-}" ]] && (( TEST_TOTAL_SHARDS != 0 )); then
+        echo "split_test() cannot be combined with shard_count" >&2
+        exit 1
+      fi
+      local TEST_TOTAL_SHARDS="$BAZEL_TEST_SPLIT_COUNT"
+      local TEST_SHARD_INDEX="${BAZEL_TEST_SPLIT_INDEX-}"
+      local TEST_SHARD_STATUS_FILE=""
+      unset BAZEL_TEST_SPLIT_COUNT BAZEL_TEST_SPLIT_INDEX
+    fi
+
     [[ -z "${TEST_TOTAL_SHARDS-}" ]] && return 0
 
     (( TEST_TOTAL_SHARDS > 0 )) ||

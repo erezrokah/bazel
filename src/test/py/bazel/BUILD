@@ -1,6 +1,7 @@
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
 load("@rules_python//python:defs.bzl", "py_library", "py_test")
 load("@rules_shell//shell:sh_library.bzl", "sh_library")
+load("//src/test/shell:split_test.bzl", "split_test")
 
 package(default_visibility = ["//visibility:private"])
 
@@ -148,18 +149,24 @@ py_test(
     }),
 )
 
-py_test(
+split_test(
     name = "launcher_test",
     size = "large",
     srcs = ["launcher_test.py"],
+    main = "launcher_test.py",
+    parts = 2,
+    rule = py_test,
     deps = [":test_base"],
 )
 
-py_test(
+split_test(
     name = "runfiles_test",
     timeout = "long",
     srcs = ["runfiles_test.py"],
     data = glob(["testdata/runfiles_test/**"]),
+    main = "runfiles_test.py",
+    parts = 2,
+    rule = py_test,
     tags = [
         "requires-network",
     ],
@@ -181,7 +188,7 @@ py_test(
     deps = [":test_base"],
 )
 
-py_test(
+split_test(
     name = "bazel_windows_cpp_test",
     size = "large",
     srcs = select({
@@ -192,6 +199,8 @@ py_test(
         "//src/conditions:windows": "bazel_windows_cpp_test.py",
         "//conditions:default": "empty_test.py",
     }),
+    parts = 4,
+    rule = py_test,
     deps = select({
         "//src/conditions:windows": [":test_base"],
         "//conditions:default": ["@bazel_pip_dev_deps//absl_py"],
@@ -269,11 +278,14 @@ py_library(
     srcs = ["bzlmod/test_utils.py"],
 )
 
-py_test(
+split_test(
     name = "bazel_module_test",
     size = "large",
     timeout = "eternal",
     srcs = ["bzlmod/bazel_module_test.py"],
+    main = "bzlmod/bazel_module_test.py",
+    parts = 3,
+    rule = py_test,
     tags = [
         "requires-network",
     ],
@@ -359,10 +371,13 @@ py_test(
     ],
 )
 
-py_test(
+split_test(
     name = "bazel_yanked_versions_test",
     size = "large",
     srcs = ["bzlmod/bazel_yanked_versions_test.py"],
+    main = "bzlmod/bazel_yanked_versions_test.py",
+    parts = 2,
+    rule = py_test,
     tags = [
         "requires-network",
     ],
