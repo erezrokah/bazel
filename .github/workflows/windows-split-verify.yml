@@ -22,7 +22,6 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 360
     env:
-      BAZEL_SH: C:\msys64\usr\bin\bash.exe
       TARGETS: >-
         //src/test/py/bazel:launcher_test
         //src/test/py/bazel:runfiles_test
@@ -47,7 +46,14 @@ jobs:
           Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
           New-Item -ItemType Directory -Force D:\b, D:\out | Out-Null
           C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zip unzip patch diffutils
+          New-Item -ItemType Directory -Force C:\tools | Out-Null
+          New-Item -ItemType Junction -Path C:\tools\msys64 -Target C:\msys64 | Out-Null
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          if (-not (Test-Path "$vs\VC")) { throw "no VC under $vs" }
+          "BAZEL_VC=$vs\VC" | Out-File -Append $env:GITHUB_ENV
+          "BAZEL_SH=C:\tools\msys64\usr\bin\bash.exe" | Out-File -Append $env:GITHUB_ENV
           "JAVA_HOME=$env:JAVA_HOME_21_X64" | Out-File -Append $env:GITHUB_ENV
+          "$vs\VC"
           git log -1 --format='%H %s'
 
       - name: Build
@@ -71,11 +77,17 @@ jobs:
 
       - name: Collect test logs
         if: always()
-        shell: bash
+        shell: pwsh
         run: |
-          [ -d bazel-testlogs ] || exit 0
-          cd bazel-testlogs && find src -name 'test.xml' -o -name 'test.log' | \
-            while read -r f; do mkdir -p "/d/out/testlogs/$(dirname "$f")"; cp "$f" "/d/out/testlogs/$f"; done
+          if (-not (Test-Path bazel-testlogs)) { exit 0 }
+          $root = (Get-Item bazel-testlogs).Target
+          if (-not $root) { $root = (Resolve-Path bazel-testlogs).Path }
+          Get-ChildItem -LiteralPath $root -Recurse -File -Include test.xml, test.log | ForEach-Object {
+            $rel = $_.FullName.Substring($root.Length).TrimStart('\')
+            $dst = Join-Path D:\out\testlogs $rel
+            New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+            Copy-Item -LiteralPath $_.FullName $dst
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()
