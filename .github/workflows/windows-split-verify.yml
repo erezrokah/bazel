@@ -44,7 +44,8 @@ jobs:
           }
           if (-not $env:JAVA_HOME_21_X64) { throw "JAVA_HOME_21_X64 unset" }
           bazelisk --version
-          New-Item -ItemType Directory -Force C:\b, C:\out | Out-Null
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
+          New-Item -ItemType Directory -Force D:\b, D:\out | Out-Null
           C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zip unzip patch diffutils
           "JAVA_HOME=$env:JAVA_HOME_21_X64" | Out-File -Append $env:GITHUB_ENV
           git log -1 --format='%H %s'
@@ -55,8 +56,8 @@ jobs:
           MSYS2_ARG_CONV_EXCL: "*"
           MSYS_NO_PATHCONV: "1"
         run: |
-          bazelisk --output_user_root=C:/o build --config=ci-windows --build_tests_only --keep_going \
-            --profile=C:/out/build.profile.gz $TARGETS
+          bazelisk --output_user_root=D:/o build --config=ci-windows --repository_cache=D:/b/rc --test_env=REPOSITORY_CACHE=D:/b/rc --test_env=TEST_INSTALL_BASE=D:/b/ib --build_tests_only --keep_going \
+            --profile=D:/out/build.profile.gz $TARGETS
 
       - name: Test
         shell: bash
@@ -64,9 +65,9 @@ jobs:
           MSYS2_ARG_CONV_EXCL: "*"
           MSYS_NO_PATHCONV: "1"
         run: |
-          bazelisk --output_user_root=C:/o test --config=ci-windows --keep_going --test_output=errors \
-            --test_summary=detailed --test_timeout=3600 --profile=C:/out/test.profile.gz \
-            --build_event_json_file=C:/out/test_bep.json $TARGETS
+          bazelisk --output_user_root=D:/o test --config=ci-windows --repository_cache=D:/b/rc --test_env=REPOSITORY_CACHE=D:/b/rc --test_env=TEST_INSTALL_BASE=D:/b/ib --keep_going --test_output=errors \
+            --test_summary=detailed --test_timeout=3600 --profile=D:/out/test.profile.gz \
+            --build_event_json_file=D:/out/test_bep.json $TARGETS
 
       - name: Collect test logs
         if: always()
@@ -74,10 +75,10 @@ jobs:
         run: |
           [ -d bazel-testlogs ] || exit 0
           cd bazel-testlogs && find src -name 'test.xml' -o -name 'test.log' | \
-            while read -r f; do mkdir -p "/c/out/testlogs/$(dirname "$f")"; cp "$f" "/c/out/testlogs/$f"; done
+            while read -r f; do mkdir -p "/d/out/testlogs/$(dirname "$f")"; cp "$f" "/d/out/testlogs/$f"; done
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ${{ matrix.variant }}
-          path: C:\out
+          path: D:\out
