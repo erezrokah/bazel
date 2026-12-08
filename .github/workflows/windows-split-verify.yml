@@ -29,6 +29,32 @@ jobs:
           New-Item -ItemType Junction -Path C:\tools\msys64 -Target C:\msys64 | Out-Null
           "BAZEL_SH=C:\tools\msys64\usr\bin\bash.exe" | Out-File -Append $env:GITHUB_ENV
           "JAVA_HOME=$env:JAVA_HOME_21_X64" | Out-File -Append $env:GITHUB_ENV
+      - name: Probe env passing across MSYS runtimes
+        shell: pwsh
+        run: |
+          $env:FOO_PROBE = '1'
+          $m = 'C:\msys64\usr\bin\bash.exe'; $g = 'C:\Program Files\Git\usr\bin\bash.exe'
+          $menv = '/c/msys64/usr/bin/env.exe'; $genv = '"/c/Program Files/Git/usr/bin/env.exe"'
+          "msys64 runtime: $(& $m -c 'uname -rs')"
+          "git runtime:    $(& $g -c 'uname -rs')"
+          (Get-Item C:\msys64\usr\bin\msys-2.0.dll).VersionInfo.FileVersion
+          (Get-Item 'C:\Program Files\Git\usr\bin\msys-2.0.dll').VersionInfo.FileVersion
+          $cases = @(
+            @('msys64 -> msys64 env', $m, $menv),
+            @('msys64 -> git env',    $m, $genv),
+            @('git -> git env',       $g, $genv),
+            @('git -> msys64 env',    $g, $menv),
+            @('msys64 -> cmd set',    $m, 'cmd //c set'),
+            @('git -> cmd set',       $g, 'cmd //c set')
+          )
+          foreach ($c in $cases) {
+            $out = & $c[1] -c "$($c[2]) | tr -d '\r'"
+            $n = ($out | Measure-Object).Count
+            $foo = [bool]($out | Select-String -Quiet '^FOO_PROBE=')
+            "{0,-22} vars={1,3} FOO_PROBE={2}" -f $c[0], $n, $foo
+          }
+          "--- msys64 -> git env, full output:"
+          & $m -c "$genv"
       - name: pwsh, msys64 first on PATH
         shell: pwsh
         run: |
@@ -44,6 +70,8 @@ jobs:
         include:
           - variant: split
             ref: ""
+          - variant: split-rerun
+            ref: ""
           - variant: baseline
             ref: c02f8f798ff65c7e37c64296a83109715eeb004f
     runs-on: windows-latest
@@ -52,6 +80,11 @@ jobs:
       TARGETS: >-
         //src/test/shell/bazel:bazel_windows_example_test
         //src/test/shell/bazel:python_version_test
+        //src/test/py/bazel:launcher_test
+        //src/test/py/bazel:runfiles_test
+        //src/test/py/bazel:bazel_windows_cpp_test
+        //src/test/py/bazel:bazel_module_test
+        //src/test/py/bazel:bazel_yanked_versions_test
       FLAGS: >-
         --config=ci-windows --repository_cache=D:/b/rc --test_env=REPOSITORY_CACHE=D:/b/rc
         --test_env=TEST_INSTALL_BASE=D:/b/ib --keep_going
@@ -69,7 +102,7 @@ jobs:
           if (-not $env:JAVA_HOME_21_X64) { throw "JAVA_HOME_21_X64 unset" }
           bazelisk --version
           New-Item -ItemType Directory -Force D:\b, D:\out | Out-Null
-          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zip unzip patch diffutils
+          C:\msys64\usr\bin\pacman.exe -S --noconfirm --needed zip unzip patch diffutils gcc mingw-w64-x86_64-gcc
           New-Item -ItemType Directory -Force C:\tools | Out-Null
           New-Item -ItemType Junction -Path C:\tools\msys64 -Target C:\msys64 | Out-Null
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
@@ -86,17 +119,41 @@ jobs:
           Get-Command bash, python | Format-Table Name, Source
           $flags = $env:FLAGS -split '\s+' | Where-Object { $_ }
           $targets = $env:TARGETS -split '\s+' | Where-Object { $_ }
-          bazelisk --output_user_root=D:/o build @flags --build_tests_only --profile=D:/out/build.profile.gz @targets
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Logs memory and disk while Bazel runs, so a lost runner leaves a trail in the live log.
+          function Invoke-Logged([string[]]$a) {
+            $p = Start-Process bazelisk -ArgumentList $a -NoNewWindow -PassThru
+            $null = $p.Handle
+            while (-not $p.WaitForExit(120000)) {
+              $os = Get-CimInstance Win32_OperatingSystem
+              $d = Get-PSDrive D, C
+              "[res {0:HH:mm:ss}] freeMem={1:N1}GB freeVirt={2:N1}GB C:free={3:N1}GB D:free={4:N1}GB" -f (Get-Date),
+                ($os.FreePhysicalMemory/1MB), ($os.FreeVirtualMemory/1MB), ($d[1].Free/1GB), ($d[0].Free/1GB)
+            }
+            return $p.ExitCode
+          }
+          $rc = Invoke-Logged (@('--output_user_root=D:/o', 'build') + $flags + @('--build_tests_only', '--profile=D:/out/build.profile.gz') + $targets)
+          exit $rc
 
       - name: Test
         shell: pwsh
         run: |
           $flags = $env:FLAGS -split '\s+' | Where-Object { $_ }
           $targets = $env:TARGETS -split '\s+' | Where-Object { $_ }
-          bazelisk --output_user_root=D:/o test @flags --test_output=errors --test_summary=detailed `
-            --test_timeout=3600 --profile=D:/out/test.profile.gz --build_event_json_file=D:/out/test_bep.json @targets
-          exit $LASTEXITCODE
+          # Logs memory and disk while Bazel runs, so a lost runner leaves a trail in the live log.
+          function Invoke-Logged([string[]]$a) {
+            $p = Start-Process bazelisk -ArgumentList $a -NoNewWindow -PassThru
+            $null = $p.Handle
+            while (-not $p.WaitForExit(120000)) {
+              $os = Get-CimInstance Win32_OperatingSystem
+              $d = Get-PSDrive D, C
+              "[res {0:HH:mm:ss}] freeMem={1:N1}GB freeVirt={2:N1}GB C:free={3:N1}GB D:free={4:N1}GB" -f (Get-Date),
+                ($os.FreePhysicalMemory/1MB), ($os.FreeVirtualMemory/1MB), ($d[1].Free/1GB), ($d[0].Free/1GB)
+            }
+            return $p.ExitCode
+          }
+          $rc = Invoke-Logged (@('--output_user_root=D:/o', 'test') + $flags + @('--test_output=errors', '--test_summary=detailed',
+            '--test_timeout=3600', '--profile=D:/out/test.profile.gz', '--build_event_json_file=D:/out/test_bep.json') + $targets)
+          exit $rc
 
       - name: Collect test logs
         if: always()
