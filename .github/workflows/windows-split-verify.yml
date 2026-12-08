@@ -126,8 +126,8 @@ jobs:
             while (-not $p.WaitForExit(120000)) {
               $os = Get-CimInstance Win32_OperatingSystem
               $d = Get-PSDrive D, C
-              "[res {0:HH:mm:ss}] freeMem={1:N1}GB freeVirt={2:N1}GB C:free={3:N1}GB D:free={4:N1}GB" -f (Get-Date),
-                ($os.FreePhysicalMemory/1MB), ($os.FreeVirtualMemory/1MB), ($d[1].Free/1GB), ($d[0].Free/1GB)
+              Write-Host ("[res {0:HH:mm:ss}] freeMem={1:N1}GB freeVirt={2:N1}GB C:free={3:N1}GB D:free={4:N1}GB" -f (Get-Date),
+                ($os.FreePhysicalMemory/1MB), ($os.FreeVirtualMemory/1MB), ($d[1].Free/1GB), ($d[0].Free/1GB))
             }
             return $p.ExitCode
           }
@@ -146,8 +146,8 @@ jobs:
             while (-not $p.WaitForExit(120000)) {
               $os = Get-CimInstance Win32_OperatingSystem
               $d = Get-PSDrive D, C
-              "[res {0:HH:mm:ss}] freeMem={1:N1}GB freeVirt={2:N1}GB C:free={3:N1}GB D:free={4:N1}GB" -f (Get-Date),
-                ($os.FreePhysicalMemory/1MB), ($os.FreeVirtualMemory/1MB), ($d[1].Free/1GB), ($d[0].Free/1GB)
+              Write-Host ("[res {0:HH:mm:ss}] freeMem={1:N1}GB freeVirt={2:N1}GB C:free={3:N1}GB D:free={4:N1}GB" -f (Get-Date),
+                ($os.FreePhysicalMemory/1MB), ($os.FreeVirtualMemory/1MB), ($d[1].Free/1GB), ($d[0].Free/1GB))
             }
             return $p.ExitCode
           }
