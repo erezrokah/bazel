@@ -4,6 +4,12 @@ load("@rules_shell//shell:sh_test.bzl", "sh_test")
 py_test(
     name = "env_py_test",
     srcs = ["env_py_test.py"],
+    data = [":env_sh_test", ":probe_sh_test"],
+)
+
+sh_test(
+    name = "probe_sh_test",
+    srcs = ["probe_sh.sh"],
 )
 
 sh_test(
