@@ -1672,3 +1672,13 @@ sh_test(
     srcs = ["zz_debug_env_test.sh"],
     data = ["@bazel_tools//tools/bash/runfiles"],
 )
+
+sh_test(
+    name = "zz_debug_env_deps_test",
+    srcs = ["zz_debug_env_test.sh"],
+    data = [
+        ":test-deps",
+        "@bazel_tools//tools/bash/runfiles",
+    ],
+    tags = ["requires-network"],
+)
