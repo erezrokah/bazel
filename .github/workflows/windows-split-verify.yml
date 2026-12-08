@@ -121,15 +121,12 @@ jobs:
           $targets = $env:TARGETS -split '\s+' | Where-Object { $_ }
           # Logs memory and disk while Bazel runs, so a lost runner leaves a trail in the live log.
           function Invoke-Logged([string[]]$a) {
-            $p = Start-Process (Get-Command bazelisk.exe -CommandType Application | Select-Object -First 1).Source -ArgumentList $a -NoNewWindow -PassThru
-            $null = $p.Handle
-            while (-not $p.WaitForExit(120000)) {
-              $os = Get-CimInstance Win32_OperatingSystem
-              $d = Get-PSDrive D, C
-              Write-Host ("[res {0:HH:mm:ss}] freeMem={1:N1}GB freeVirt={2:N1}GB C:free={3:N1}GB D:free={4:N1}GB" -f (Get-Date),
-                ($os.FreePhysicalMemory/1MB), ($os.FreeVirtualMemory/1MB), ($d[1].Free/1GB), ($d[0].Free/1GB))
-            }
-            return $p.ExitCode
+            $mon = 'while ($true) { Start-Sleep 120; $os = Get-CimInstance Win32_OperatingSystem; ' +
+              '$d = Get-PSDrive C, D; Write-Host (''[res {0:HH:mm:ss}] freeMem={1:N1}GB freeVirt={2:N1}GB C:free={3:N1}GB D:free={4:N1}GB'' -f ' +
+              '(Get-Date), ($os.FreePhysicalMemory/1MB), ($os.FreeVirtualMemory/1MB), ($d[0].Free/1GB), ($d[1].Free/1GB)) }'
+            $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($mon))
+            $logger = Start-Process pwsh -ArgumentList '-NoProfile', '-EncodedCommand', $enc -NoNewWindow -PassThru
+            try { bazelisk @a | Out-Host; return $LASTEXITCODE } finally { Stop-Process -Id $logger.Id -ErrorAction SilentlyContinue }
           }
           $rc = Invoke-Logged (@('--output_user_root=D:/o', 'build') + $flags + @('--build_tests_only', '--profile=D:/out/build.profile.gz') + $targets)
           exit $rc
@@ -141,15 +138,12 @@ jobs:
           $targets = $env:TARGETS -split '\s+' | Where-Object { $_ }
           # Logs memory and disk while Bazel runs, so a lost runner leaves a trail in the live log.
           function Invoke-Logged([string[]]$a) {
-            $p = Start-Process (Get-Command bazelisk.exe -CommandType Application | Select-Object -First 1).Source -ArgumentList $a -NoNewWindow -PassThru
-            $null = $p.Handle
-            while (-not $p.WaitForExit(120000)) {
-              $os = Get-CimInstance Win32_OperatingSystem
-              $d = Get-PSDrive D, C
-              Write-Host ("[res {0:HH:mm:ss}] freeMem={1:N1}GB freeVirt={2:N1}GB C:free={3:N1}GB D:free={4:N1}GB" -f (Get-Date),
-                ($os.FreePhysicalMemory/1MB), ($os.FreeVirtualMemory/1MB), ($d[1].Free/1GB), ($d[0].Free/1GB))
-            }
-            return $p.ExitCode
+            $mon = 'while ($true) { Start-Sleep 120; $os = Get-CimInstance Win32_OperatingSystem; ' +
+              '$d = Get-PSDrive C, D; Write-Host (''[res {0:HH:mm:ss}] freeMem={1:N1}GB freeVirt={2:N1}GB C:free={3:N1}GB D:free={4:N1}GB'' -f ' +
+              '(Get-Date), ($os.FreePhysicalMemory/1MB), ($os.FreeVirtualMemory/1MB), ($d[0].Free/1GB), ($d[1].Free/1GB)) }'
+            $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($mon))
+            $logger = Start-Process pwsh -ArgumentList '-NoProfile', '-EncodedCommand', $enc -NoNewWindow -PassThru
+            try { bazelisk @a | Out-Host; return $LASTEXITCODE } finally { Stop-Process -Id $logger.Id -ErrorAction SilentlyContinue }
           }
           $rc = Invoke-Logged (@('--output_user_root=D:/o', 'test') + $flags + @('--test_output=errors', '--test_summary=detailed',
             '--test_timeout=3600', '--profile=D:/out/test.profile.gz', '--build_event_json_file=D:/out/test_bep.json') + $targets)
