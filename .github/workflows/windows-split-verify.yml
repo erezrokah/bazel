@@ -121,7 +121,7 @@ jobs:
           $targets = $env:TARGETS -split '\s+' | Where-Object { $_ }
           # Logs memory and disk while Bazel runs, so a lost runner leaves a trail in the live log.
           function Invoke-Logged([string[]]$a) {
-            $p = Start-Process bazelisk -ArgumentList $a -NoNewWindow -PassThru
+            $p = Start-Process (Get-Command bazelisk.exe -CommandType Application | Select-Object -First 1).Source -ArgumentList $a -NoNewWindow -PassThru
             $null = $p.Handle
             while (-not $p.WaitForExit(120000)) {
               $os = Get-CimInstance Win32_OperatingSystem
@@ -141,7 +141,7 @@ jobs:
           $targets = $env:TARGETS -split '\s+' | Where-Object { $_ }
           # Logs memory and disk while Bazel runs, so a lost runner leaves a trail in the live log.
           function Invoke-Logged([string[]]$a) {
-            $p = Start-Process bazelisk -ArgumentList $a -NoNewWindow -PassThru
+            $p = Start-Process (Get-Command bazelisk.exe -CommandType Application | Select-Object -First 1).Source -ArgumentList $a -NoNewWindow -PassThru
             $null = $p.Handle
             while (-not $p.WaitForExit(120000)) {
               $os = Get-CimInstance Win32_OperatingSystem
