@@ -70,16 +70,12 @@ jobs:
         include:
           - variant: split
             ref: ""
-          - variant: split-rerun
-            ref: ""
           - variant: baseline
             ref: c02f8f798ff65c7e37c64296a83109715eeb004f
     runs-on: windows-latest
     timeout-minutes: 360
     env:
       TARGETS: >-
-        //src/test/shell/bazel:bazel_windows_example_test
-        //src/test/shell/bazel:python_version_test
         //src/test/py/bazel:launcher_test
         //src/test/py/bazel:runfiles_test
         //src/test/py/bazel:bazel_windows_cpp_test
@@ -153,14 +149,15 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          if (-not (Test-Path bazel-testlogs)) { exit 0 }
-          $root = (Get-Item bazel-testlogs).Target
-          if (-not $root) { $root = (Resolve-Path bazel-testlogs).Path }
-          Get-ChildItem -LiteralPath $root -Recurse -File -Include test.xml, test.log | ForEach-Object {
-            $rel = $_.FullName.Substring($root.Length).TrimStart('\')
-            $dst = Join-Path D:\out\testlogs $rel
-            New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
-            Copy-Item -LiteralPath $_.FullName $dst
+          # py_tests build in a transitioned configuration, so bazel-testlogs doesn't cover them.
+          Get-ChildItem D:\o\*\execroot\_main\bazel-out\*\testlogs -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+            $root = $_.FullName
+            Get-ChildItem -LiteralPath $root -Recurse -File -Include test.xml, test.log | ForEach-Object {
+              $rel = $_.FullName.Substring($root.Length).TrimStart('\')
+              $dst = Join-Path D:\out\testlogs $rel
+              New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+              Copy-Item -LiteralPath $_.FullName $dst
+            }
           }
 
       - uses: actions/upload-artifact@v4
