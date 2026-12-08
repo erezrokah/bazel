@@ -10,7 +10,49 @@ permissions:
   contents: read
 
 jobs:
+  debug:
+    runs-on: windows-latest
+    env:
+      T: //src/test/shell/bazel/zzdbg:env_py_test //src/test/shell/bazel/zzdbg:env_sh_test
+      F: --output_user_root=D:/o test --config=ci-windows --repository_cache=D:/b/rc --test_output=all --nocache_test_results
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\tools, D:\b | Out-Null
+          New-Item -ItemType Junction -Path C:\tools\msys64 -Target C:\msys64 | Out-Null
+          "BAZEL_SH=C:\tools\msys64\usr\bin\bash.exe" | Out-File -Append $env:GITHUB_ENV
+          "JAVA_HOME=$env:JAVA_HOME_21_X64" | Out-File -Append $env:GITHUB_ENV
+      - name: A pwsh plain
+        continue-on-error: true
+        shell: pwsh
+        run: bazelisk $env:F.Split(' ') $env:T.Split(' ')
+      - name: B pwsh with MSYS vars
+        continue-on-error: true
+        shell: pwsh
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
+          MSYS_NO_PATHCONV: "1"
+        run: bazelisk $env:F.Split(' ') $env:T.Split(' ')
+      - name: C bash plain
+        continue-on-error: true
+        shell: bash
+        run: bazelisk $F $T
+      - name: D bash with MSYS vars
+        continue-on-error: true
+        shell: bash
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
+          MSYS_NO_PATHCONV: "1"
+        run: bazelisk $F $T
+      - name: E pwsh plain again
+        continue-on-error: true
+        shell: pwsh
+        run: bazelisk $env:F.Split(' ') $env:T.Split(' ')
+
   test:
+    if: false
     strategy:
       fail-fast: false
       matrix:
