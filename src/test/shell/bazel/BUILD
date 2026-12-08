@@ -1666,3 +1666,9 @@ sh_test(
     data = [":test-deps"],
     deps = ["@bazel_tools//tools/bash/runfiles"],
 )
+
+sh_test(
+    name = "zz_debug_env_test",
+    srcs = ["zz_debug_env_test.sh"],
+    data = ["@bazel_tools//tools/bash/runfiles"],
+)

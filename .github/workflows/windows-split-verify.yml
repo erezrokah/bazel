@@ -10,7 +10,32 @@ permissions:
   contents: read
 
 jobs:
+  debug:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\tools, D:\b | Out-Null
+          New-Item -ItemType Junction -Path C:\tools\msys64 -Target C:\msys64 | Out-Null
+          "BAZEL_SH=C:\tools\msys64\usr\bin\bash.exe" | Out-File -Append $env:GITHUB_ENV
+          "JAVA_HOME=$env:JAVA_HOME_21_X64" | Out-File -Append $env:GITHUB_ENV
+      - name: From pwsh
+        shell: pwsh
+        run: |
+          bazelisk --output_user_root=D:/o test --config=ci-windows --repository_cache=D:/b/rc --test_output=all --nocache_test_results //src/test/shell/bazel:zz_debug_env_test
+          Get-ChildItem bazel-bin\src\test\shell\bazel | Where-Object Name -like 'zz_debug*' | Format-Table Name, Mode, Length
+      - name: From bash with MSYS vars
+        shell: bash
+        env:
+          MSYS2_ARG_CONV_EXCL: "*"
+          MSYS_NO_PATHCONV: "1"
+        run: |
+          bazelisk --output_user_root=D:/o test --config=ci-windows --repository_cache=D:/b/rc --test_output=all --nocache_test_results //src/test/shell/bazel:zz_debug_env_test
+
   test:
+    if: false
     strategy:
       fail-fast: false
       matrix:
