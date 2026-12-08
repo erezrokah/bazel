@@ -1,4 +1,4 @@
-import ctypes, os
+import ctypes, os, sys, glob
 k = ctypes.windll.kernel32
 k.GetEnvironmentStringsW.restype = ctypes.c_void_p
 p = k.GetEnvironmentStringsW()
@@ -12,6 +12,6 @@ while True:
     off += len(s) + 1
 print("RAWCOUNT", len(entries), "RAWCHARS", off)
 for e in entries:
-    name, _, val = e.partition("=") if not e.startswith("=") else ("=" + e[1:].partition("=")[0], "", e[1:].partition("=")[2])
-    shown = val if len(val) < 160 else val[:160] + "...(%d)" % len(val)
-    print("RAW %r = %r" % (name, shown))
+    print("RAW", e[:300])
+import shutil
+print("WHICH bash:", shutil.which("bash"))

@@ -27,14 +27,18 @@ jobs:
       - name: A pwsh plain
         continue-on-error: true
         shell: pwsh
-        run: bazelisk $env:F.Split(' ') $env:T.Split(' ')
+        run: |
+          $f = $env:F -split ' '; $t = $env:T -split ' '
+          bazelisk @f @t
       - name: B pwsh with MSYS vars
         continue-on-error: true
         shell: pwsh
         env:
           MSYS2_ARG_CONV_EXCL: "*"
           MSYS_NO_PATHCONV: "1"
-        run: bazelisk $env:F.Split(' ') $env:T.Split(' ')
+        run: |
+          $f = $env:F -split ' '; $t = $env:T -split ' '
+          bazelisk @f @t
       - name: C bash plain
         continue-on-error: true
         shell: bash
@@ -49,7 +53,9 @@ jobs:
       - name: E pwsh plain again
         continue-on-error: true
         shell: pwsh
-        run: bazelisk $env:F.Split(' ') $env:T.Split(' ')
+        run: |
+          $f = $env:F -split ' '; $t = $env:T -split ' '
+          bazelisk @f @t
 
   test:
     if: false
