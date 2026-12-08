@@ -17,11 +17,6 @@
 # Test Python 2/3 version behavior. These tests require that the target platform
 # has both Python versions available.
 
-echo "DBG 0=$0" >&2
-env | sort | grep -E '^(RUNFILES|TEST_SRCDIR|TEST_WORKSPACE|TEST_BINARY|BAZEL_TEST|MSYSTEM)' | sed 's/^/DBG /' >&2
-for v in RUNFILES_DIR RUNFILES_MANIFEST_FILE; do p="${!v:-}"; echo "DBG $v -d:$([[ -d $p ]] && echo y || echo n) -f:$([[ -f $p ]] && echo y || echo n)" >&2; done
-ls -la "$0"* 2>&1 | sed 's/^/DBG /' >&2
-[[ -f "${RUNFILES_MANIFEST_FILE:-/x}" ]] && { wc -l "$RUNFILES_MANIFEST_FILE"; grep -m2 'bash/runfiles' "$RUNFILES_MANIFEST_FILE"; } 2>&1 | sed 's/^/DBG /' >&2
 # --- begin runfiles.bash initialization ---
 # Copy-pasted from Bazel's Bash runfiles library (tools/bash/runfiles/runfiles.bash).
 set -euo pipefail
